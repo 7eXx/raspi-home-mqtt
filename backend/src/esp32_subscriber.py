@@ -5,17 +5,18 @@ import paho.mqtt.client as mqtt
 from raspi_home_texx import get_console_logger
 from raspi_home_texx.automation import Automation
 from src import environment
-from src.env_info_impl import EnvironmentInfoUnmarshaller
+from src.env_info_impl import EnvironmentInfoUnmarshaller, EnvironmentHistoryStore
 
 
 class Esp32Subscriber(Thread):
 
-    def __init__(self, automation: Automation):
+    def __init__(self, automation: Automation, environment_history_store: EnvironmentHistoryStore):
         Thread.__init__(self)
         self.retry_count = 0
         self.lock = Lock()
         self.logger = get_console_logger(__name__, environment.LOGGING_LEVEL)
         self.automation = automation
+        self.environment_history_store = environment_history_store
         self.__create_temperature_subscriber()
 
     def __create_temperature_subscriber(self):
@@ -33,6 +34,7 @@ class Esp32Subscriber(Thread):
         env_info = unmarshaller.unmarshall()
         with self.lock:
             self.automation.set_environment_info(env_info)
+            self.environment_history_store.save(env_info)
             self.retry_count = 0
 
     def run(self):

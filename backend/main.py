@@ -7,6 +7,7 @@ from raspi_home_texx import get_console_logger, file_logger
 
 from src.bot_telegram_builder import BotTelegramBuilder
 from src.command_controller import CommandController
+from src.env_info_impl import EnvironmentHistoryStore
 from src.esp32_subscriber import Esp32Subscriber
 from src.status_publisher import StatusPublisher
 from raspi_home_texx.automation import Automation
@@ -52,7 +53,10 @@ bot.send_message_to_list(emoji.emojize("Bot gestione allarme pronto :thumbsup:",
 status_publisher = StatusPublisher(automation)
 status_publisher.start()
 
-esp32_subscriber = Esp32Subscriber(automation)
+esp32_subscriber = Esp32Subscriber(
+    automation,
+    EnvironmentHistoryStore(environment.ENV_HISTORY_DB, environment.ENV_HISTORY_RETENTION_DAYS),
+)
 esp32_subscriber.start()
 
 api.add_resource(CommandController, "/api/command", resource_class_kwargs={'automation': automation})

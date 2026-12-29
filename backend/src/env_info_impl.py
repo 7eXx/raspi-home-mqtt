@@ -1,4 +1,7 @@
 import json
+import os
+import sqlite3
+import time
 
 from raspi_home_texx.environment_info import EnvironmentInfo
 from raspi_home_texx.datetime_builder import DatetimeStringBuilder
@@ -122,4 +125,63 @@ class EnvironmentInfoUnmarshaller:
         humidity.unit = data["unit"]
 
         return humidity
+
+
+class EnvironmentHistoryStore():
+    def __init__(self, database_path: str, retention_days: int):
+        self.database_path = database_path
+        self.retention_days = retention_days
+        self.__init_schema()
+
+    def __init_schema(self):
+        directory = os.path.dirname(self.database_path)
+        if directory:
+            os.makedirs(directory, exist_ok = True)
+
+        with sqlite3.connect(self.database_path) as connection:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS environment_history ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "recorded_at REAL NOT NULL, "
+                "timestamp TEXT NOT NULL, "
+                "status TEXT NOT NULL, "
+                "temperature_value TEXT NOT NULL, "
+                "temperature_unit TEXT NOT NULL, "
+                "humidity_value TEXT NOT NULL, "
+                "humidity_unit TEXT NOT NULL)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS environment_history_recorded_at "
+                "ON environment_history (recorded_at)"
+            )
+            self.__prune(connection, time.time())
+
+    def save(self, environment_info: EnvironmentInfo, recorded_at: float = None) -> None:
+        if recorded_at is None:
+            recorded_at = time.time()
+
+        info = environment_info.to_dict()
+        temperature = info.get("temperature", {})
+        humidity = info.get("humidity", {})
+
+        with sqlite3.connect(self.database_path) as connection:
+            connection.execute(
+                "INSERT INTO environment_history "
+                "(recorded_at, timestamp, status, temperature_value, temperature_unit, humidity_value, humidity_unit) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    recorded_at,
+                    str(info.get("timestamp", "n/a")),
+                    str(info.get("status", "n/a")),
+                    str(temperature.get("value", "n/a")),
+                    str(temperature.get("unit", "")),
+                    str(humidity.get("value", "n/a")),
+                    str(humidity.get("unit", "")),
+                ),
+            )
+            self.__prune(connection, recorded_at)
+
+    def __prune(self, connection: sqlite3.Connection, now: float) -> None:
+        cutoff = now - self.retention_days * 24 * 60 * 60
+        connection.execute("DELETE FROM environment_history WHERE recorded_at < ?", (cutoff,))
 

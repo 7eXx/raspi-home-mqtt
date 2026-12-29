@@ -9,5 +9,6 @@ services:
       - TZ=Europe/Rome
     volumes:
       - ./.env.local:/opt/raspi-home/.env.local
+      - ./data:/opt/raspi-home/data
     ports:
       - 5000:5000

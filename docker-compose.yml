@@ -20,6 +20,7 @@ services:
     volumes:
       - ./docker/backend/.env:/opt/raspi-home/.env
       - ./docker/backend/.env.local:/opt/raspi-home/.env.local
+      - ./docker/backend/data:/opt/raspi-home/data
     ports:
       - 5000:5000
 
