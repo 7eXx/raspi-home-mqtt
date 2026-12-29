@@ -9,3 +9,6 @@ backend/.env.local
 
 # local env for alexa
 alexa/.env.local
+
+# environment history database
+backend/data/*.db*
